@@ -64,7 +64,7 @@ static bool writePPM(const char* path, int w, int h, const std::vector<float>& r
 {
     FILE* f = fopen(path, "wb");
     if (!f) return false;
-    fprintf(f, "P6\n%d %d\n255\n", w, h);
+    bool ok = fprintf(f, "P6\n%d %d\n255\n", w, h) > 0;
     std::vector<unsigned char> row((size_t)w * 3);
     for (int y = 0; y < h; ++y)
     {
@@ -75,10 +75,13 @@ static bool writePPM(const char* path, int w, int h, const std::vector<float>& r
                 float v = s[x * 4 + c] * 255.0f + 0.5f;
                 row[x * 3 + c] = (unsigned char)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v));
             }
-        fwrite(row.data(), 1, row.size(), f);
+        if (fwrite(row.data(), 1, row.size(), f) != row.size())
+            ok = false;
     }
-    fclose(f);
-    return true;
+    // a full disk can surface only when the buffer is flushed, at the close
+    if (fclose(f) != 0)
+        ok = false;
+    return ok;
 }
 
 static void flipRows(std::vector<float>& img, int w, int h)

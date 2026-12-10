@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--sheet", type=int, default=12, help="stills on the contact sheet")
     ap.add_argument("--out", default=str(ROOT / "preview"))
     args = ap.parse_args()
+    if args.width % 2 or args.height % 2:
+        ap.error("--width and --height must be even: the MP4 is yuv420p")
 
     extra = dict(s.split("=", 1) for s in args.settings)
     out = Path(args.out)

@@ -15,6 +15,8 @@ PYTHON     ?= ../psudo-crt/venv/bin/python
 
 B          := build
 BUNDLE     := $(B)/TrckVhs.ofx.bundle
+# written only once the bundle is linked and signed
+SIGNED     := $(B)/.bundle-signed
 ARCH       ?= -arch arm64
 CXX        := clang++
 CXXFLAGS   := -std=c++17 -O2 -Wall -fvisibility=hidden $(ARCH) -mmacosx-version-min=12.0
@@ -27,7 +29,7 @@ SUPPORT_O  := $(SUPPORT:%=$(B)/sdk-%.o)
 CORE_H     := src/VhsCore.h src/VhsSettings.h src/VhsCpu.h src/MetalKernels.h
 
 .PHONY: all test preview install uninstall clean
-all: $(BUNDLE) $(B)/vhs_cli
+all: $(SIGNED) $(B)/vhs_cli
 
 # ---------------------------------------------------------------- shared parts
 
@@ -68,7 +70,11 @@ $(B)/sdk-%.o: $(B)/sdk/.copied
 $(B)/TrckVhsPlugin.o: src/TrckVhsPlugin.cpp src/TrckVhsPlugin.h $(CORE_H) $(B)/sdk/.copied
 	$(CXX) $(CXXFLAGS) $(SDKFLAGS) -c $< -o $@
 
-$(BUNDLE): $(B)/TrckVhsPlugin.o $(B)/MetalKernels.o $(SUPPORT_O) src/Info.plist
+# The bundle is a directory, which make would count as up to date even after
+# a failed link left it half built. The stamp is what says it is finished: it
+# goes first and comes back last, so install never copies a broken bundle.
+$(SIGNED): $(B)/TrckVhsPlugin.o $(B)/MetalKernels.o $(SUPPORT_O) src/Info.plist Makefile
+	rm -f $(SIGNED)
 	rm -rf $(BUNDLE)
 	mkdir -p $(BUNDLE)/Contents/MacOS
 	$(CXX) -bundle $(ARCH) -fvisibility=hidden -mmacosx-version-min=12.0 \
@@ -76,9 +82,10 @@ $(BUNDLE): $(B)/TrckVhsPlugin.o $(B)/MetalKernels.o $(SUPPORT_O) src/Info.plist
 	    -o $(BUNDLE)/Contents/MacOS/TrckVhs.ofx
 	cp src/Info.plist $(BUNDLE)/Contents/Info.plist
 	codesign --force --sign - $(BUNDLE)
+	touch $(SIGNED)
 
 # Refuses to replace a bundle that is already installed unless told to.
-install: $(BUNDLE)
+install: $(SIGNED)
 	@if [ -e "$(OFX_DIR)/TrckVhs.ofx.bundle" ] && [ "$(FORCE)" != "1" ]; then \
 	    echo "$(OFX_DIR)/TrckVhs.ofx.bundle already exists; rerun with FORCE=1 to replace it"; \
 	    exit 1; \

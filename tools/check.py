@@ -50,6 +50,17 @@ def main():
                 report(f"start is the outgoing clip ({tag})", np.array_equal(r0, A))
                 report(f"end is the incoming clip   ({tag})", np.array_equal(r1, B))
 
+        # settings that put the plateau or the cut right on an end
+        edges = [{"cut": 0.5, "hold": 1.0}, {"cut": 0.0, "roll": 0}, {"cut": 1.0, "roll": 0},
+                 {"cut": 0.0, "hold": 0.4}, {"cut": 1.0, "hold": 0.4, "roll": 2}]
+        for e in edges:
+            tag = " ".join(f"{k}={v}" for k, v in e.items())
+            for metal in (False, True):
+                r0 = cards.render(o, a, b, {**e, "progress": 0}, metal=metal)
+                r1 = cards.render(o, a, b, {**e, "progress": 1}, metal=metal)
+                report(f"ends are the clips with {tag} ({'metal' if metal else 'cpu'})",
+                       np.array_equal(r0, A) and np.array_equal(r1, B))
+
         mid = {"progress": 0.45, "frame": 12}
         x = cards.render(o, a, b, mid)
         y = cards.render(o, a, b, mid)
@@ -72,9 +83,10 @@ def main():
                 gpu = cards.render(o, a, b, s, metal=True, flip=flip)
                 mean, mx, frac = diff(cpu, gpu)
                 # the hash is exact on both; the filters are float sums in a
-                # possibly different order, so allow a step of rounding
+                # possibly different order, so allow one step of rounding and
+                # no more, anywhere
                 report(f"metal{' flipped' if flip else ''} matches cpu: {name}",
-                       mean < 0.05 and frac < 0.001,
+                       mx <= 1,
                        f"mean {mean:.4f} max {mx} >2: {frac:.5f}")
             flipped = cards.render(o, a, b, s, flip=True)
             report(f"bottom-row-first storage changes nothing: {name}",

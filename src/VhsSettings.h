@@ -63,10 +63,14 @@ inline float vhs_frame_rand(int a, int b, int seed)
     return vhs_rand(a, b, seed);
 }
 
-// 0 at the ends, 1 across a plateau `hold` wide centred on the cut
+// 0 at the ends, 1 across a plateau `hold` wide centred on the cut. The ends
+// are 0 whatever the settings, even when the plateau reaches them, so the
+// first and last frames are always the clips.
 inline double vhs_envelope(const VhsSettings& s)
 {
     const double t = std::min(std::max(s.progress, 0.0), 1.0);
+    if (t <= 0.0 || t >= 1.0)
+        return 0.0;
     const double c = std::min(std::max(s.cut, 0.0), 1.0);
     const double h = std::max(s.hold, 0.0);
     const double a = std::max(c - h * 0.5, 0.0);
@@ -113,7 +117,9 @@ inline VhsParams vhs_make_params(const VhsSettings& s, int width, int height,
     // the slot that brings the incoming clip: the first one in by default, a
     // later one when the cut is set late in a long roll
     p.rollSlot = std::max(1, (int)std::ceil(p.roll * c - 1e-6));
-    p.cutDone = t >= c ? 1 : 0;
+    // progress 0 is the outgoing clip even with the cut at 0, as 1 is the
+    // incoming one with the cut at 1
+    p.cutDone = (t >= c && t > 0.0) || t >= 1.0 ? 1 : 0;
     p.gap = (float)std::max(s.blanking * H, 1.0);
 
     p.lineH = (float)std::max(H / std::max(s.lines, 8.0), 1.0);

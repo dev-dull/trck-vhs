@@ -88,9 +88,21 @@ bool render(id<MTLCommandQueue> queue, const VhsParams& p, id<MTLBuffer> from,
     if (!ps)
         return false;
 
+    // either can come back nil, and messages to nil do nothing: without
+    // these checks the host would be told the frame was written when it wasn't
     id<MTLCommandBuffer> cb = [queue commandBuffer];
+    if (!cb)
+    {
+        err = "command buffer unavailable";
+        return false;
+    }
     cb.label = @"trck-vhs";
     id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+    if (!enc)
+    {
+        err = "compute encoder unavailable";
+        return false;
+    }
     [enc setComputePipelineState:ps];
     [enc setBytes:&p length:sizeof(p) atIndex:0];
     [enc setBuffer:from offset:0 atIndex:1];
