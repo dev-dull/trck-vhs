@@ -269,13 +269,10 @@ void TrckVhsPlugin::render(const OFX::RenderArguments& p_Args)
         return;
     }
 
-    // CPU: the host's memory, as tightly packed rows of RGBA float
-    const int px = 4 * (int)sizeof(float);
-    if (dst->getRowBytes() != width * px || a->getRowBytes() != aw * px || b->getRowBytes() != bw * px)
-        OFX::throwSuiteStatusException(kOfxStatErrUnsupported);
-    vhs_render_cpu(p, static_cast<const float*>(a->getPixelData()),
-                   static_cast<const float*>(b->getPixelData()),
-                   static_cast<float*>(dst->getPixelData()));
+    // CPU: the host's memory, rows of RGBA float at whatever stride it chose
+    const VhsImageRef ra = { a->getPixelData(), (long)a->getRowBytes(), aw, ah };
+    const VhsImageRef rb = { b->getPixelData(), (long)b->getRowBytes(), bw, bh };
+    vhs_render_cpu_strided(p, ra, rb, dst->getPixelData(), (long)dst->getRowBytes());
 }
 
 } // namespace

@@ -2,7 +2,12 @@
 // involved. It exists so the model can be looked at and tested, and the Metal
 // path checked against the CPU path.
 //
-//   vhs_cli -o out.ppm --from a.ppm --to b.ppm [--metal] [--flip] [key=value ...]
+//   vhs_cli -o out.ppm --from a.ppm --to b.ppm [--metal] [--flip]
+//           [--pad BYTES] [--negative-stride] [key=value ...]
+//
+// --pad and --negative-stride lay the images out as a host may, with padding
+// after each row or with rows running backwards through memory, and render
+// through the CPU path that copes with that.
 //
 // Images are binary PPM (P6, 8-bit). Keys are the VhsSettings field names;
 // `progress` is the host's Transition value and `frame` its frame number.
@@ -84,6 +89,27 @@ static void flipRows(std::vector<float>& img, int w, int h)
     img.swap(t);
 }
 
+// A copy of a packed image laid out with `pad` bytes after each row, rows
+// running backwards through memory if `negative`. `ref` describes it.
+struct Strided
+{
+    std::vector<char> mem;
+    VhsImageRef ref;
+};
+
+static void makeStrided(Strided& out, const float* data, int w, int h, long pad, bool negative)
+{
+    const long tight = (long)w * 4 * (long)sizeof(float);
+    const long stride = tight + pad;
+    out.mem.assign((size_t)(stride * h), (char)0x7f);
+    char* first = negative ? out.mem.data() + (h - 1) * stride : out.mem.data();
+    const long step = negative ? -stride : stride;
+    if (data)
+        for (int r = 0; r < h; ++r)
+            memcpy(first + r * step, data + (size_t)r * w * 4, (size_t)tight);
+    out.ref = { first, step, w, h };
+}
+
 static bool setKey(VhsSettings& s, int& width, int& height, const std::string& k, double v)
 {
 #define K(field) if (k == #field) { s.field = (decltype(s.field))v; return true; }
@@ -105,7 +131,8 @@ int main(int argc, char** argv)
     const char* out = nullptr;
     const char* fromPath = nullptr;
     const char* toPath = nullptr;
-    bool metal = false, flip = false;
+    bool metal = false, flip = false, negative = false;
+    long pad = 0;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -115,6 +142,8 @@ int main(int argc, char** argv)
         else if (a == "--to" && i + 1 < argc)    toPath = argv[++i];
         else if (a == "--metal")                 metal = true;
         else if (a == "--flip")                  flip = true;
+        else if (a == "--pad" && i + 1 < argc)   pad = atol(argv[++i]);
+        else if (a == "--negative-stride")       negative = true;
         else
         {
             size_t eq = a.find('=');
@@ -149,7 +178,24 @@ int main(int argc, char** argv)
     VhsParams p = vhs_make_params(s, width, height, aw, ah, bw, bh, flip);
     std::vector<float> dst((size_t)width * height * 4);
 
-    if (metal)
+    if ((pad < 0 || pad % 4) || ((pad || negative) && metal))
+    {
+        fprintf(stderr, "vhs_cli: --pad takes a multiple of 4 bytes, and the strided layouts are CPU only\n");
+        return 2;
+    }
+
+    if (pad || negative)
+    {
+        Strided sa, sb, sd;
+        makeStrided(sa, a.data(), aw, ah, pad, negative);
+        makeStrided(sb, b.data(), bw, bh, pad, negative);
+        makeStrided(sd, nullptr, width, height, pad, negative);
+        vhs_render_cpu_strided(p, sa.ref, sb.ref, const_cast<void*>(sd.ref.data), sd.ref.rowBytes);
+        std::vector<float> packed;
+        const float* got = vhs_packed(sd.ref, packed);
+        memcpy(dst.data(), got, dst.size() * sizeof(float));
+    }
+    else if (metal)
     {
 #ifdef VHS_WITH_METAL
         std::string err;

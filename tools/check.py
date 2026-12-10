@@ -6,6 +6,7 @@ Check the model without Resolve.
   - a frame renders the same every time, and the next frame differently
   - Metal agrees with the CPU, with rows stored either way up
   - storing the clips bottom row first, as a host does, changes nothing
+  - so does padding the rows or running them backwards through memory
 
   ../psudo-crt/venv/bin/python tools/check.py
 """
@@ -78,6 +79,10 @@ def main():
             flipped = cards.render(o, a, b, s, flip=True)
             report(f"bottom-row-first storage changes nothing: {name}",
                    np.array_equal(cpu, flipped))
+            for pad, neg in ((128, False), (0, True), (64, True)):
+                strided = cards.render(o, a, b, s, flip=True, pad=pad, negative=neg)
+                report(f"row stride {'-' if neg else '+'}{pad} pad changes nothing: {name}",
+                       np.array_equal(cpu, strided))
 
     print("all passed" if failures == 0 else f"{failures} failed")
     sys.exit(1 if failures else 0)

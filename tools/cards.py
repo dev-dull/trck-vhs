@@ -84,8 +84,12 @@ def make_inputs(tmp, width, height, src_from=None, src_to=None):
     return a, b
 
 
-def render(out, a, b, settings=None, metal=False, flip=False):
+def render(out, a, b, settings=None, metal=False, flip=False, pad=0, negative=False):
     cmd = [str(CLI), "-o", str(out), "--from", str(a), "--to", str(b)]
+    if pad:
+        cmd += ["--pad", str(pad)]
+    if negative:
+        cmd.append("--negative-stride")
     if metal:
         cmd.append("--metal")
     if flip:

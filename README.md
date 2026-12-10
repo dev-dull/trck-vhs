@@ -91,6 +91,8 @@ The Python tools use the venv from psudo-crt (numpy and imageio-ffmpeg); set
 - a frame renders the same every time
 - Metal agrees with the CPU
 - storing the clips bottom row first, as a host does, changes nothing
+- so does padding the rows or running them backwards through memory, which a
+  host may do on the CPU path
 
 ## How it is put together
 
