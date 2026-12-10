@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!build/**"
+    - "!preview/**"
+  path_instructions:
+    - path: "src/VhsCore.h"
+      instructions: >-
+        This header is compiled both as C++ and, unchanged, as Metal Shading
+        Language. Flag anything outside the subset the two share: double
+        literals or doubles, pointers other than through the VHS_BUF/VHS_PARAMS
+        macros, std:: calls not wrapped in the vhs_ macros, and identifiers
+        Metal reserves (half, kernel, device, constant). VhsParams must hold only
+        4-byte members so its layout matches on both sides.
+    - path: "src/TrckVhsPlugin.cpp"
+      instructions: >-
+        OpenFX transition plugin for DaVinci Resolve. Images arrive bottom row
+        first as RGBA float. Check host image lifetimes, row-byte assumptions
+        on the CPU path, and that every control is defined once in the tables.

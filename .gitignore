@@ -1,0 +1,10 @@
+build/
+*.ppm
+*.png
+*.mp4
+*.gif
+!docs/*.gif
+!docs/*.png
+__pycache__/
+.DS_Store
+preview/
